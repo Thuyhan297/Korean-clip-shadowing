@@ -1,0 +1,28 @@
+CÁCH THÊM BÀI MỚI LÊN WEB
+=========================
+Mỗi bài gồm 2 file cùng một mã, ví dụ b002:
+  b002.mp3  : file nghe
+  b002.txt  : nội dung bài
+
+Cách nhanh nhất để có file b002.txt:
+  1) Mở web -> "+ Thêm bài mới" -> chọn mp3, dán nguyên văn bản (có tiếng Việt cũng được,
+     trang tự bỏ) -> "Tự chia câu theo âm thanh".
+  2) Nghe thử, chỉnh số giây nếu cần -> "Tải file .txt" -> đổi tên thành b002.txt.
+  3) Đổi tên file nghe thành b002.mp3.
+
+Đưa lên GitHub:
+  1) Add file -> Upload files -> kéo b002.txt và b002.mp3 vào -> Commit changes.
+  2) Mở danh-sach.txt -> bút chì -> thêm dòng:  b002 | Tên bài  -> Commit changes.
+  3) Đợi 2-3 phút, mở web và bấm Ctrl+F5.
+
+Cũng có thể chỉ tải lên b002.txt chứa nguyên văn bản (không có số giây):
+web sẽ tự chia câu mỗi lần mở bài (chậm hơn vài giây).
+Dòng trống trong file .txt = ngắt đoạn.
+
+THÊM BÀI TỪ YOUTUBE (không cần mp3)
+===================================
+1) Trên web bấm "+ Thêm bài từ YouTube", dán link video, đặt tên bài.
+2) Trên YouTube: "...Thêm" dưới video -> "Hiện bản chép lời" -> bôi đen toàn bộ -> Ctrl+C,
+   dán vào ô "Bản chép lời" -> "Tạo bài".  (Bài chỉ lưu trong trình duyệt máy đó.)
+3) Muốn đưa lên web cho mọi người: bấm "Tải file .txt" -> được file y-XXXXXXXXXXX.txt
+   -> tải file đó lên GitHub -> thêm dòng "y-XXXXXXXXXXX | Tên bài" vào danh-sach.txt.
