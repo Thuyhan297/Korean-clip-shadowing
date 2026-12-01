@@ -412,19 +412,19 @@ function ytPlay(s,e,rate,tok){return new Promise(async res=>{if(!ytOk){res(false
 function fmtT(x){x=Math.max(0,Math.floor(x));const h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=x%60;return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(s).padStart(2,"0");}
 function parseTranscript(raw){
   const tsOnly=/^(?:(\d+):)?(\d{1,2}):(\d{2})$/,tsLead=/^(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+)$/,sec=m=>(+(m[1]||0))*3600+(+m[2])*60+(+m[3]);
-  const junk=/^(\d+\s*(giờ|phút|giây|hours?|minutes?|seconds?|시간|분|초)[,\s]*)+$/i;
+  const junk=/^(\d+\s*(giờ|phút|giây|hours?|minutes?|seconds?|시간|분|초)[,\s]*)+$/i,DUR=/^\s*(\d+\s*(giờ|phút|giây|hours?|minutes?|seconds?|시간|분|초)\s*,?\s*)+/i;
   const ch=[];let pend=null;
   for(let line of raw.replace(/\r/g,"").split("\n")){line=line.trim();if(!line||junk.test(line))continue;
-    let m=line.match(tsOnly);if(m){pend=sec(m);continue;}
-    m=line.match(tsLead);if(m){ch.push({t:sec(m),x:m[4]});pend=null;continue;}
+    let m=line.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(.*)$/);
+    if(m){const rest=m[4].replace(DUR,"").trim();if(!rest)pend=sec(m);else{ch.push({t:sec(m),x:rest});pend=null;}continue;}
     if(pend!=null){ch.push({t:pend,x:line});pend=null;}else if(ch.length)ch[ch.length-1].x+=" "+line;}
   const keep=[];
-  for(const c of ch){let x=c.x.replace(/\[[^\]]*\]/g," ");if(LATRE.test(x)&&HANRE.test(x))x=x.split(/\s+/).filter(w=>!LATRE.test(w)).join(" ");
+  for(const c of ch){let x=c.x.replace(/\[[^\]]*\]/g," ");if(VNRE.test(x)&&HANRE.test(x))x=x.split(/\s+/).filter(w=>!LATRE.test(w)).join(" ");
     x=x.replace(/\s+/g," ").trim();if(x&&HANRE.test(x))keep.push({t:c.t,x});}
   if(!keep.length)return null;
   // char timeline
   let full="";const tm=[];
-  keep.forEach((c,i)=>{const nt=i+1<keep.length?keep[i+1].t:c.t+Math.max(2,[...c.x].filter(z=>/[가-힣]/.test(z)).length/6);
+  keep.forEach((c,i)=>{const mx=c.t+Math.max(2,[...c.x].filter(z=>/[가-힣]/.test(z)).length/4),nt=i+1<keep.length?Math.min(keep[i+1].t,mx):c.t+Math.max(2,[...c.x].filter(z=>/[가-힣]/.test(z)).length/6);
     if(full){full+=" ";tm.push(c.t);}for(let k=0;k<c.x.length;k++){full+=c.x[k];tm.push(c.t+(nt-c.t)*k/c.x.length);}});
   const endAll=(()=>{const c=keep[keep.length-1];return c.t+Math.max(2,[...c.x].filter(z=>/[가-힣]/.test(z)).length/6);})();
   const enders=(full.match(/[.?!。]/g)||[]).length,sents=[];
@@ -432,6 +432,7 @@ function parseTranscript(raw){
   else{let a=0,acc="";const pos=[];let p=0;keep.forEach((c,i)=>{pos.push(p);p+=c.x.length+1;});
     keep.forEach((c,i)=>{if(!acc)a=pos[i];acc+=(acc?" ":"")+c.x;const n=[...acc].filter(z=>/[가-힣]/.test(z)).length;
       if(n>=45||(n>=22&&/(요|다|죠|까|네|군|지)$/.test(c.x))||i===keep.length-1){sents.push({a,ko:acc});acc="";}});}
+  for(let i=sents.length-2;i>=0;i--){if([...sents[i].ko].filter(z=>/[가-힣]/.test(z)).length<4){sents[i+1]={a:sents[i].a,ko:sents[i].ko+" "+sents[i+1].ko};sents.splice(i,1);}}
   const lines=sents.map((x,i)=>({sp:"",ko:x.ko,vi:"",pa:Math.floor(i/5),s:+Math.max(0,tm[x.a]-0.2).toFixed(2)}));
   lines.forEach((x,i)=>{const mx=x.s+[...x.ko].filter(z=>/[가-힣]/.test(z)).length/3+2;x.e=+(i+1<lines.length?Math.max(x.s+0.6,Math.min(lines[i+1].s+0.15,mx)):Math.min(endAll+0.3,mx)).toFixed(2);});
   return lines;
@@ -711,14 +712,14 @@ function align(segs,items){
 }
 function padTimes(res,dur){return res.map((x,i)=>{const nx=res[i+1];return {s:Math.max(0,+(x.s-0.15).toFixed(2)),e:+Math.min(nx?nx.s-0.05:dur,x.e+0.25).toFixed(2)};});}
 // ---------- monologue text
-const LATRE=/[A-Za-zÀ-ỹđĐ]/,HANRE=/[가-힣]/;
+const LATRE=/[A-Za-zÀ-ỹđĐ]/,HANRE=/[가-힣]/,VNRE=/[À-ỹđĐ]/;
 function cleanText(raw){ // -> [[sentence,...],...] paragraphs; drops Vietnamese
   const blocks=raw.replace(/\r/g,"").split(/\n\s*\n/);const paras=[];
   for(const blk of blocks){
     const parts=blk.replace(/\s+/g," ").trim().split(/(?<=[.?!])\s+(?=\S)/);let cur=[];
     for(let p of parts){p=p.trim();if(!p)continue;
       p=p.replace(/\s*@\s*[\d.]+\s*-\s*[\d.]+\s*$/,"");
-      if(LATRE.test(p)){let last=0;for(const m of p.matchAll(/[A-Za-zÀ-ỹđĐ]/g))last=m.index+1;
+      if(VNRE.test(p)){let last=0;for(const m of p.matchAll(/[A-Za-zÀ-ỹđĐ]/g))last=m.index+1;
         const tail=p.slice(last),k=tail.search(HANRE);if(cur.length){paras.push(cur);cur=[];}
         if(k>=0)cur.push(tail.slice(k).trim());continue;}
       if(!HANRE.test(p))continue;cur.push(p);}
