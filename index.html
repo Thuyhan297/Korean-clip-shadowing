@@ -247,6 +247,10 @@ textarea{width:100%;min-height:200px;font-family:"Noto Sans KR",var(--ff);line-h
   </div>
   <label class="fld" style="margin-top:16px">Bản chép lời <small>Trên YouTube: bấm “…Thêm” dưới video → “Hiện bản chép lời” → bôi đen toàn bộ khung bên phải → Ctrl+C → dán vào đây (Ctrl+V).</small>
     <textarea id="yText" placeholder="0:00&#10;정말 꼼꼼하게 읽는 습관을 가진 아이가 있고요.&#10;0:03&#10;띄엄띄엄 보는 습관을 가진 아이가 있어요."></textarea></label>
+  <div id="yTimes" hidden style="margin-top:16px">
+    <p class="fld" style="margin:0 0 6px">Từng câu <small>Bấm vào chữ của câu để sửa trực tiếp. Có thể chỉnh số giây bắt đầu/kết thúc nếu câu bị hụt hoặc thừa.</small></p>
+    <table class="tbl"><thead><tr><th>#</th><th>Câu (bấm vào để sửa chữ)</th><th>Bắt đầu (giây)</th><th>Kết thúc (giây)</th></tr></thead><tbody id="yRows"></tbody></table>
+  </div>
   <div class="edrow"><button class="sb pri" id="yMake">Tạo bài</button><button class="sb" id="yTxt">Tải file .txt (để đưa lên web)</button><button class="sb" id="yCancel">Huỷ</button><button class="sb" id="yDel" hidden>Xoá bài này</button></div>
   <p class="msg" id="yMsg"></p>
  </div>
@@ -895,10 +899,22 @@ let YE=null;
 function openYEditor(edit){stopAll();const l=edit?L:null;YE={id:l?l.id:"y"+Date.now()};
   $("yTitle").textContent=l?"Sửa bài: "+l.title:"Thêm bài từ YouTube";$("yUrl").value=l?"https://www.youtube.com/watch?v="+l.yt:"";$("yName").value=l?l.title:"";$("ySub").value=l?l.sub||"":"";
   $("yText").value=l?l.lines.map(x=>fmtT(x.s+0.2)+"\n"+x.ko).join("\n"):"";$("yDel").hidden=!l||BIDS.has(l.id);$("yDel").textContent="Xoá bài này";$("yMsg").textContent="";
+  YE.lines=l?l.lines.map(x=>({...x})):[];yRender();
   $("app").hidden=true;$("yed").hidden=false;window.scrollTo(0,0);}
+function yRender(){$("yTimes").hidden=!YE.lines.length;
+  $("yRows").innerHTML=YE.lines.map((x,i)=>'<tr data-i="'+i+'"><td>'+(i+1)+'</td><td><textarea class="edko" rows="1" aria-label="Câu '+(i+1)+'">'+esc(x.ko)+'</textarea></td>'+
+    '<td><span class="tm"><button data-a="s" data-d="-0.1" aria-label="Lùi 0,1 giây">−</button><input type="number" step="0.05" data-f="s" value="'+x.s+'"><button data-a="s" data-d="0.1" aria-label="Thêm 0,1 giây">+</button></span></td>'+
+    '<td><span class="tm"><button data-a="e" data-d="-0.1" aria-label="Lùi 0,1 giây">−</button><input type="number" step="0.05" data-f="e" value="'+x.e+'"><button data-a="e" data-d="0.1" aria-label="Thêm 0,1 giây">+</button></span></td></tr>').join("");}
+function yTextFromLines(){$("yText").value=YE.lines.map(x=>fmtT(x.s+0.2)+"\n"+x.ko).join("\n");}
+$("yText").addEventListener("change",()=>{const ls=parseTranscript($("yText").value);YE.lines=ls&&ls.length?ls.map(x=>({...x})):[];yRender();});
+$("yRows").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList.contains("edko")){e.preventDefault();e.target.blur();}});
+$("yRows").addEventListener("input",e=>{const ta=e.target.closest("textarea.edko");if(!ta)return;const i=+ta.closest("tr").dataset.i;YE.lines[i].ko=ta.value.replace(/\s*\n\s*/g," ").trim();yTextFromLines();});
+$("yRows").addEventListener("change",e=>{const inp=e.target.closest("input");if(!inp)return;const i=+inp.closest("tr").dataset.i;YE.lines[i][inp.dataset.f]=Math.max(0,+inp.value||0);});
+$("yRows").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const tr=b.closest("tr"),i=+tr.dataset.i,f=b.dataset.a;
+  YE.lines[i][f]=Math.max(0,+(YE.lines[i][f]+ +b.dataset.d).toFixed(2));tr.querySelector('input[data-f="'+f+'"]').value=YE.lines[i][f];});
 function closeY(){$("yed").hidden=true;$("app").hidden=false;}
 function yBuild(){const id=ytIdOf($("yUrl").value);if(!id){$("yMsg").textContent="Link YouTube chưa đúng. Hãy dán link dạng https://www.youtube.com/watch?v=…";return null;}
-  const lines=parseTranscript($("yText").value);if(!lines||!lines.length){$("yMsg").textContent="Chưa đọc được bản chép lời. Hãy dán cả mốc thời gian (0:00, 0:03…) và lời tiếng Hàn.";return null;}
+  const lines=YE&&YE.lines&&YE.lines.length?YE.lines.filter(x=>x.ko).map(x=>({...x})):parseTranscript($("yText").value);if(!lines||!lines.length){$("yMsg").textContent="Chưa đọc được bản chép lời. Hãy dán cả mốc thời gian (0:00, 0:03…) và lời tiếng Hàn.";return null;}
   return {id,lines,title:$("yName").value.trim()||"Bài YouTube "+id,sub:$("ySub").value.trim()};}
 $("addY").onclick=()=>openYEditor(false);$("yCancel").onclick=closeY;
 $("yMake").onclick=async()=>{const b=yBuild();if(!b)return;
